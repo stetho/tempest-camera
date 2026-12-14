@@ -18,6 +18,7 @@ load_dotenv()
 STREAM_URL = os.getenv("STREAM_URL", "rtsps://192.168.0.1:7441/0Fbr6A8qimkATMiy?enableSrtp")
 API_TOKEN = os.getenv("TEMPEST_API_TOKEN")
 STATION_ID = os.getenv("TEMPEST_STATION_ID", "138504")
+MPS_TO_MPH = 2.236936
 OUTPUT_PATH = Path(os.getenv("OUTPUT_PATH", "output/latest.jpg"))
 
 API_URL = f"https://swd.weatherflow.com/swd/rest/observations/station/{STATION_ID}"
@@ -55,11 +56,12 @@ def wind_direction_compass(degrees: int) -> str:
 
 
 def beaufort_description(mph: float) -> str:
-    """Return Beaufort scale description for wind speed."""
+    """Return the Beaufort description for a wind speed in mph (Met Office bounds)."""
     scale = [
-        (0, "Calm"), (3, "Light air"), (7, "Light breeze"),
-        (12, "Gentle breeze"), (18, "Moderate breeze"), (24, "Fresh breeze"),
-        (31, "Strong breeze"), (38, "Near gale"), (46, "Gale"),
+        (0, "Calm"), (1, "Light air"), (4, "Light breeze"), (8, "Gentle breeze"),
+        (13, "Moderate breeze"), (19, "Fresh breeze"), (25, "Strong breeze"),
+        (32, "Near gale"), (39, "Gale"), (47, "Severe gale"), (55, "Storm"),
+        (64, "Violent storm"), (73, "Hurricane force"),
     ]
     description = "Calm"
     for threshold, name in scale:
@@ -113,8 +115,9 @@ def draw_overlay(frame: np.ndarray, obs: dict) -> np.ndarray:
     cv2.putText(frame, f"Feels {feels:.1f}C", (30, top + 178), FONT, SMALL, GREY, NORMAL)
 
     # Wind block
-    wind_avg = obs["wind_avg"]
-    wind_gust = obs["wind_gust"]
+    # The REST API reports wind in m/s
+    wind_avg = obs["wind_avg"] * MPS_TO_MPH
+    wind_gust = obs["wind_gust"] * MPS_TO_MPH
     wind_dir = wind_direction_compass(obs["wind_direction"])
     beaufort = beaufort_description(wind_avg)
     cv2.putText(frame, f"{wind_avg:.1f} mph {wind_dir}", (280, top + 145), FONT, MEDIUM, WHITE, BOLD)
