@@ -19,6 +19,12 @@ STREAM_URL = os.getenv("STREAM_URL", "rtsps://192.168.0.1:7441/0Fbr6A8qimkATMiy?
 API_TOKEN = os.getenv("TEMPEST_API_TOKEN")
 STATION_ID = os.getenv("TEMPEST_STATION_ID", "138504")
 MPS_TO_MPH = 2.236936
+
+# Raw, un-annotated frames for training the Coral cloud classifier.
+# Unset = no archive. Never pruned: one frame per capture, about 20 GB a year.
+ARCHIVE_DIR = os.getenv("ARCHIVE_DIR")
+ARCHIVE_FIELDS = ("solar_radiation", "brightness", "uv", "precip",
+                  "relative_humidity", "air_temperature", "dew_point")
 OUTPUT_PATH = Path(os.getenv("OUTPUT_PATH", "output/latest.jpg"))
 
 API_URL = f"https://swd.weatherflow.com/swd/rest/observations/station/{STATION_ID}"
@@ -152,6 +158,30 @@ def draw_overlay(frame: np.ndarray, obs: dict) -> np.ndarray:
 
     return frame
 
+def archive_raw_frame(frame: np.ndarray, obs: dict, when: datetime.datetime) -> Path | None:
+    """
+    Save the untouched frame under ARCHIVE_DIR/YYYY/MM/DD/ and append the
+    readings at capture time to that day's index.csv, so each image already
+    has its solar radiation and brightness next to it for labelling.
+    """
+    if not ARCHIVE_DIR:
+        return None
+    day_dir = Path(ARCHIVE_DIR) / when.strftime("%Y/%m/%d")
+    day_dir.mkdir(parents=True, exist_ok=True)
+    name = when.strftime("%Y%m%d_%H%M%S") + ".jpg"
+    path = day_dir / name
+    cv2.imwrite(str(path), frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
+
+    index = day_dir / "index.csv"
+    new = not index.exists()
+    with open(index, "a") as f:
+        if new:
+            f.write("file,capture_ts,obs_ts," + ",".join(ARCHIVE_FIELDS) + "\n")
+        values = [str(obs.get(k, "")) for k in ARCHIVE_FIELDS]
+        f.write(f"{name},{int(when.timestamp())},{obs.get('timestamp', '')}," + ",".join(values) + "\n")
+    return path
+
+
 def main():
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     
@@ -165,6 +195,16 @@ def main():
 
             print("Capturing frame...")
             frame = capture_frame()
+            captured_at = datetime.datetime.now(datetime.timezone.utc)
+
+            # Archive before the overlay is drawn on the frame. A full or
+            # missing archive disk must never stop the live image.
+            try:
+                archived = archive_raw_frame(frame.copy(), obs, captured_at)
+                if archived:
+                    print(f"Archived raw frame to {archived}")
+            except Exception as e:
+                print(f"Archive error: {e}")
 
             print("Drawing overlay...")
             annotated = draw_overlay(frame, obs)
