@@ -27,8 +27,3 @@ jobs:
           push: true
           tags: registry.stetho.me/stetho/tempest-camera:latest
 
-      - name: Trigger deployment
-        run: |
-          curl -X POST https://deploy.23wwc.cloud/webhook/tempest-camera \
-            -H "X-Webhook-Secret: ${{ secrets.WEBHOOK_SECRET }}" \
-            -H "Content-Type: application/json"
