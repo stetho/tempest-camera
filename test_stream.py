@@ -1,6 +1,13 @@
-import cv2
+import os
 
-STREAM_URL = "rtsps://192.168.0.1:7441/0Fbr6A8qimkATMiy?enableSrtp"
+import cv2
+from dotenv import load_dotenv
+
+load_dotenv()
+
+STREAM_URL = os.getenv("STREAM_URL")
+if not STREAM_URL:
+    raise SystemExit("STREAM_URL is not set. See .env.example.")
 
 print("Attempting to connect to stream...")
 cap = cv2.VideoCapture(STREAM_URL)

@@ -15,9 +15,14 @@ from analytics.pressure import zambretti_forecast
 
 load_dotenv()
 
-STREAM_URL = os.getenv("STREAM_URL", "rtsps://192.168.0.1:7441/0Fbr6A8qimkATMiy?enableSrtp")
+STREAM_URL = os.getenv("STREAM_URL")
 API_TOKEN = os.getenv("TEMPEST_API_TOKEN")
-STATION_ID = os.getenv("TEMPEST_STATION_ID", "138504")
+STATION_ID = os.getenv("TEMPEST_STATION_ID")
+REQUIRED_SETTINGS = {
+    "STREAM_URL": STREAM_URL,
+    "TEMPEST_API_TOKEN": API_TOKEN,
+    "TEMPEST_STATION_ID": STATION_ID,
+}
 MPS_TO_MPH = 2.236936
 
 # Raw, un-annotated frames for training the Coral cloud classifier.
@@ -183,6 +188,10 @@ def archive_raw_frame(frame: np.ndarray, obs: dict, when: datetime.datetime) -> 
 
 
 def main():
+    missing = [name for name, value in REQUIRED_SETTINGS.items() if not value]
+    if missing:
+        raise SystemExit(f"Missing required settings: {', '.join(missing)}. See .env.example.")
+
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     
     interval = int(os.getenv("CAPTURE_INTERVAL_SECONDS", 600))

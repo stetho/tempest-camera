@@ -1,13 +1,12 @@
 # Tempest Camera
 
-A Python service that captures frames from a WeatherFlow Tempest camera and
-composites live weather station readings onto the image as an overlay.
+A Python service that captures frames from an RTSPS camera (a UniFi one here)
+and composites live WeatherFlow Tempest weather station readings onto the image
+as an overlay.
 
 Runs continuously in Docker, updating the annotated image every 10 minutes.
 The output image is served by [tempest-dashboard](https://github.com/stetho/tempest-dashboard)
-and displayed on the Camera tab at [tempest.23wwc.cloud](https://tempest.23wwc.cloud).
-
-![Camera overlay example](docs/example.jpg)
+and displayed on the Camera tab at [tempest.stetho.online](https://tempest.stetho.online).
 
 ## Timelapse
 
@@ -24,12 +23,19 @@ python timelapse.py 2026-06-15
 ```
 
 Videos are saved to `output/timelapse/YYYYMMDD.mp4` and served by the dashboard
-on the Camera tab. Frames older than 2 days are automatically cleaned up to
-manage disk space.
+on the Camera tab. Frames older than `KEEP_FRAMES_DAYS`
+(2 by default) are deleted on each run to save disk space.
+
+Videos are H.264, so they play in every browser. To re-encode older videos made
+before that change, run this once:
+
+```bash
+docker compose --profile timelapse run --rm tempest-timelapse python timelapse.py --convert-existing
+```
 
 ## Features
 
-- Connects to the Tempest RTSPS camera stream via OpenCV
+- Connects to the RTSPS camera stream via OpenCV
 - Fetches live conditions from the Tempest REST API
 - Composites a semi-transparent overlay onto the bottom of the frame showing:
   - Temperature and feels like
@@ -37,15 +43,17 @@ manage disk space.
   - Sea level pressure and trend
   - UV index and solar radiation
   - Relative humidity, dew point and daily rainfall
+  - Zambretti forecast
 - Saves the annotated image to a shared Docker volume
+- Optionally archives raw frames, without the overlay, with their readings
 - Runs on a configurable interval (default 10 minutes)
 - Handles errors gracefully and continues running
 
 ## Requirements
 
 - Docker and Docker Compose
-- A WeatherFlow Tempest weather station with camera
-- Access to the camera RTSPS stream on your local network
+- A WeatherFlow Tempest weather station
+- A camera with an RTSPS stream on your local network
 - A Tempest API token (free from [tempestwx.com](https://tempestwx.com))
 
 ## Setup
@@ -97,7 +105,13 @@ Capturing frame...
 Drawing overlay...
 
 Saved to output/latest.jpg
+
+Saved frame to output/frames/20260615_120000.jpg
 ```
+
+To check the camera stream on its own, run `python test_stream.py`. It saves one
+frame to `test_frame.jpg`.
+
 ## Configuration
 
 | Variable | Description | Default |
@@ -107,6 +121,27 @@ Saved to output/latest.jpg
 | `STREAM_URL` | Full RTSPS URL to your camera stream | Required |
 | `OUTPUT_PATH` | Where to save the annotated image | `output/latest.jpg` |
 | `CAPTURE_INTERVAL_SECONDS` | How often to capture in seconds | `600` |
+| `ARCHIVE_DIR` | Folder for the raw frame archive (see below) | Unset, no archive |
+| `TIMELAPSE_FPS` | Timelapse frame rate | `10` |
+| `KEEP_FRAMES_DAYS` | Days of overlaid frames to keep for timelapses | `2` |
+
+## Raw frame archive
+
+Set `ARCHIVE_DIR` to also keep every frame without the overlay. Frames go in
+`YYYY/MM/DD/` folders, each with an `index.csv` of the readings at capture time
+(solar radiation, brightness, UV, rain, humidity, temperature and dew point).
+
+Archived frames are never deleted. At one every 10 minutes, expect about 20 GB a
+year. In Docker, mount the folder as a volume too, or the archive is lost when
+the container is recreated:
+
+```yaml
+environment:
+  - ARCHIVE_DIR=/archive
+volumes:
+  - ./output:/app/output
+  - /path/to/archive:/archive
+```
 
 ## Integration with tempest-dashboard
 
@@ -126,7 +161,7 @@ volumes:
 | 1 | `tempest-logger` | Data collection service | ✅ Complete |
 | 2 | `tempest-analytics` | Derived calculations library | ✅ Complete |
 | 3 | `tempest-dashboard` | Web visualisation | ✅ Complete |
-| 4 | `tempest-camera` | Camera overlay and timelapse | 🚧 In progress |
+| 4 | `tempest-camera` | Camera overlay and timelapse | ✅ Complete |
 | 5 | `tempest-alerts` | Threshold alerting service (Go) | 📋 Planned |
 
 ## License

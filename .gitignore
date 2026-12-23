@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .env
 output/
+test_frame.jpg
 .DS_Store
 ._*
 .@__thumb/
