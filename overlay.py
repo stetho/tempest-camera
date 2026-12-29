@@ -25,7 +25,7 @@ REQUIRED_SETTINGS = {
     "TEMPEST_STATION_ID": STATION_ID,
 }
 MPS_TO_MPH = 2.236936
-RAIN_CORRECTION = rain_correction()     # overlay only; the archive keeps raw readings
+rain_correction()       # a bad setting stops the camera here, not mid-capture
 
 # Raw, un-annotated frames for training the Coral cloud classifier.
 # Unset = no archive. Never pruned: one frame per capture, about 20 GB a year.
@@ -159,7 +159,7 @@ def draw_overlay(frame: np.ndarray, obs: dict) -> np.ndarray:
     # Humidity, dew point and rain
     rh = obs["relative_humidity"]
     dew = obs["dew_point"]
-    rain_today = obs["precip_accum_local_day"] * RAIN_CORRECTION
+    rain_today = obs["precip_accum_local_day"] * rain_correction()     # the archive keeps raw readings
     cv2.putText(frame, f"RH {rh:.0f}%  Dew {dew:.1f}C", (1080, top + 145), FONT, MEDIUM, WHITE, BOLD)
     cv2.putText(frame, f"Rain today: {rain_today:.1f} mm", (1080, top + 178), FONT, SMALL, GREY, NORMAL)
 
