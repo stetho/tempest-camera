@@ -120,6 +120,7 @@ frame to `test_frame.jpg`.
 | `TEMPEST_STATION_ID` | Your station ID | Required |
 | `STREAM_URL` | Full RTSPS URL to your camera stream | Required |
 | `OUTPUT_PATH` | Where to save the annotated image | `output/latest.jpg` |
+| `RAIN_CORRECTION` | Rain on the overlay is multiplied by this. Match tempest-dashboard's setting. Archived readings stay raw | `1` |
 | `CAPTURE_INTERVAL_SECONDS` | How often to capture in seconds | `600` |
 | `ARCHIVE_DIR` | Folder for the raw frame archive (see below) | Unset, no archive |
 | `TIMELAPSE_FPS` | Timelapse frame rate | `10` |
